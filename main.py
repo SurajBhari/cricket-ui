@@ -3,7 +3,7 @@ import time
 import re
 from bs4 import BeautifulSoup
 from requests import get
-from json import load, loads, dump, dumps
+from json import load, loads, dump, dumps, JSONDecoder
 
 UA = {"User-Agent": "Mozilla/5.0"}
 
@@ -28,34 +28,41 @@ def match(match_id, match_name):
     
 @app.route("/api/<match_id>")
 def api(match_id):
-    api_link = f"https://www.cricbuzz.com/api/cricket-match/commentary/{match_id}"
+    # The old JSON commentary API is gone; the match page now embeds the same
+    # miniscore/matchHeader objects in its Next.js RSC payload.
+    page_link = f"https://www.cricbuzz.com/live-cricket-scores/{match_id}"
     try:
-        resp = get(api_link, headers=UA, timeout=10)
-        data = resp.json()
+        html = get(page_link, headers=UA, timeout=10).text
+        chunks = re.findall(r'self\.__next_f\.push\(\[1,"(.*?)"\]\)</script>', html, re.S)
+        payload = "".join(loads('"' + c + '"') for c in chunks)
+        decoder = JSONDecoder()
+        data = {}
+        for key in ("miniscore", "matchHeader"):
+            data[key], _ = decoder.raw_decode(payload, payload.index(f'"{key}":') + len(key) + 3)
+        toss_win_str = f"{data['matchHeader']['tossResults']['tossWinnerName']} won the toss and elected for {data['matchHeader']['tossResults']['decision']}"
+        runs = data['miniscore']['batTeam']['teamScore']
+        wickets = data['miniscore']['batTeam']['teamWkts']
+        bwlr = data['miniscore']['bowlerStriker']
+        bowler = bwlr['name'].split(" ")[-1]
+        bowler_wickets = bwlr['wickets']
+        bowler_runs = bwlr['runs']
+        bowler_overs = bwlr['overs']
+        bowler_maidens = bwlr['maidens']
+        bowler_eco = bwlr['economy']
+        b1 = data['miniscore']['batsmanStriker']
+        b2 = data['miniscore']['batsmanNonStriker']
+        t1 = data['matchHeader']['matchTeamInfo'][-1]['bowlingTeamShortName']
+        t2 = data['matchHeader']['matchTeamInfo'][-1]['battingTeamShortName']
+        batsman_1 = b1['name'].split(" ")[-1]
+        batsman_2 = b2['name'].split(" ")[-1]
+        b1_runs = b1['runs']
+        b1_balls = b1['balls']
+        b2_runs = b2['runs']
+        b2_balls = b2['balls']
     except Exception:
-        # Cricbuzz retired this public endpoint (it now redirects). Degrade
-        # gracefully so the overlay shows an "unavailable" state instead of 500.
+        # Match not started, page markup changed, or network error: let the
+        # overlay show its "unavailable" state instead of a 500.
         return jsonify({"available": False, "error": "Live score data is unavailable from cricbuzz."}), 200
-    toss_win_str = f"{data['matchHeader']['tossResults']['tossWinnerName']} won the toss and elected for {data['matchHeader']['tossResults']['decision']}"
-    runs = data['miniscore']['batTeam']['teamScore']
-    wickets = data['miniscore']['batTeam']['teamWkts']
-    bwlr = data['miniscore']['bowlerStriker']
-    bowler = bwlr['bowlName'].split(" ")[-1]
-    bowler_wickets = bwlr['bowlWkts']
-    bowler_runs = bwlr['bowlRuns']
-    bowler_overs = bwlr['bowlOvs']
-    bowler_maidens = bwlr['bowlMaidens']
-    bowler_eco = bwlr['bowlEcon']
-    b1 = data['miniscore']['batsmanStriker']
-    b2 = data['miniscore']['batsmanNonStriker']
-    t1 = data['matchHeader']['matchTeamInfo'][-1]['bowlingTeamShortName']
-    t2 = data['matchHeader']['matchTeamInfo'][-1]['battingTeamShortName']
-    batsman_1 = b1['batName'].split(" ")[-1]
-    batsman_2 = b2['batName'].split(" ")[-1]
-    b1_runs = b1['batRuns']
-    b1_balls = b1['batBalls']
-    b2_runs = b2['batRuns']
-    b2_balls = b2['batBalls']
     other_team = t1
     team_playing = t2
     over = data['miniscore']['overs']
