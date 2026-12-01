@@ -5,7 +5,9 @@
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat&logo=html5&logoColor=white)
 ![OBS](https://img.shields.io/badge/OBS_Overlay-302E31?style=flat&logo=obsstudio&logoColor=white)
 
-![Cricket-UI](https://github.com/SurajBhari/cricket-ui/assets/45149585/6bf29990-ae91-4e05-9a40-52a1a92de69b)
+![Cricket-UI score bar overlay](docs/scorebar.png)
+
+![Cricket-UI match picker](docs/home.png)
 
 Cricket-UI offers a dynamic cricket score bar designed specifically for streamers to display live scores seamlessly on their streams.
 
