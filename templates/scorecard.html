@@ -63,7 +63,7 @@
 
 <script>
   const api = "{{ api_link }}";
-  function setText(id, v){ const el=document.getElementById(id); if(el) el.innerHTML = v; }
+  function setText(id, v){ const el=document.getElementById(id); if(el) el.textContent = v; }
   function update(){
     fetch(api).then(r=>r.json()).then(data=>{
       if(!data || data.available === false){
